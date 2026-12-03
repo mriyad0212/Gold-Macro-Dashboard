@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gold Macro Dashboard</title>
+  <meta name="description" content="Gold against rates, the dollar and US data, with GARCH volatility, a rolling factor regression, a gold/silver mean-reversion signal and a payrolls event study.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Gold Macro Dashboard</h1>
+    <p class="lede" id="summary" hidden>Gold last closed at <b data-k="gold.gold_last" data-fmt="usd">—</b> on <span data-k="gold.gold_date" data-fmt="date">—</span>, <b data-k="gold.gold_off_high_pct" data-fmt="pctabs">—</b> below its 12-month closing high. The 10-year Treasury yield is <b data-k="rates.y10_last" data-fmt="rate">—</b> and the effective Fed funds rate is <b data-k="rates.ff_last" data-fmt="rate">—</b>.</p>
+    <p class="small">Daily data from Alpha Vantage, with every figure and model worked out in your browser.</p>
+  </header>
+
+  <section class="card keybox" id="keybox" hidden>
+    <h2>Enter your Alpha Vantage API key</h2>
+    <p class="small">The dashboard calls Alpha Vantage directly from your browser. Your key is saved only in this browser and is sent only to Alpha Vantage. No key yet? <a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener">Get a free one</a> (25 requests a day; one full load uses 6).</p>
+    <form id="keyform">
+      <input id="keyinput" type="password" autocomplete="off" spellcheck="false" placeholder="API key" aria-label="Alpha Vantage API key" required>
+      <button type="submit">Load dashboard</button>
+    </form>
+  </section>
+
+  <div class="status" id="status" hidden>
+    <span id="status-text"></span>
+    <button type="button" class="ghost" id="refresh">Refresh data</button>
+    <button type="button" class="ghost" id="forget">Forget key</button>
+  </div>
+
+  <div id="dash" hidden>
+    <section class="tiles" aria-label="Key figures">
+      <div class="card tile">
+        <p class="label">Gold, daily close</p>
+        <div class="big" data-k="gold.gold_last" data-fmt="usd">—</div>
+        <p class="sub"><span data-k="gold.gold_chg_pct" data-fmt="pct" data-tone="up">—</span> vs prior close</p>
+      </div>
+      <div class="card tile">
+        <p class="label">Below 12-month high</p>
+        <div class="big" data-k="gold.gold_off_high_pct" data-fmt="pct">—</div>
+        <p class="sub">High <span data-k="gold.gold_high_12m" data-fmt="usd">—</span> on <span data-k="gold.gold_high_date" data-fmt="date">—</span></p>
+      </div>
+      <div class="card tile">
+        <p class="label">Gold volatility (20-day, annualized)</p>
+        <div class="big" data-k="vol.vol_last" data-fmt="vol">—</div>
+        <p class="sub">Typical day <span data-k="vol.daily_move_pct" data-fmt="pm">—</span> (<span data-k="vol.daily_move_usd" data-fmt="pmusd">—</span>) · above <span data-k="vol.vol_pctile_1y" data-fmt="int">—</span>% of the past year</p>
+      </div>
+      <div class="card tile">
+        <p class="label">US 10-year yield</p>
+        <div class="big" data-k="rates.y10_last" data-fmt="rate">—</div>
+        <p class="sub"><span data-k="rates.y10_chg_bp" data-fmt="bp" data-tone="down">—</span> on the day · <span data-k="rates.y10_chg_1m_bp" data-fmt="bp" data-tone="down">—</span> over 1 month</p>
+      </div>
+      <div class="card tile">
+        <p class="label">EUR/USD (lower = stronger dollar)</p>
+        <div class="big" data-k="fx.eur_last" data-fmt="fx">—</div>
+        <p class="sub"><span data-k="fx.eur_chg_pct" data-fmt="pct2" data-tone="up">—</span> on the day · <span data-k="fx.eur_chg_1m_pct" data-fmt="pct" data-tone="up">—</span> over 1 month</p>
+      </div>
+      <div class="card tile">
+        <p class="label">Effective Fed funds rate</p>
+        <div class="big" data-k="rates.ff_last" data-fmt="rate">—</div>
+        <p class="sub"><span data-k="rates.ff_chg_6m_bp" data-fmt="bp" data-tone="down">—</span> over 6 months</p>
+      </div>
+      <div class="card tile">
+        <p class="label">Gold/silver ratio</p>
+        <div class="big" data-k="gold.gs_ratio" data-fmt="ratio">—</div>
+        <p class="sub">Silver <span data-k="gold.silver_last" data-fmt="usd2">—</span> (<span data-k="gold.silver_chg_pct" data-fmt="pct" data-tone="up">—</span>)</p>
+      </div>
+      <div class="card tile">
+        <p class="label">Job growth, avg per month over 12 months</p>
+        <div class="big"><span data-k="jobs.nfp_avg12" data-fmt="kn">—</span>k</div>
+        <p class="sub">Through <span data-k="jobs.nfp_month" data-fmt="month">—</span> · a year earlier <span data-k="jobs.nfp_avg12_prev" data-fmt="kn">—</span>k</p>
+      </div>
+    </section>
+    <p class="small">Changes are colored by what they usually mean for gold: green is supportive (gold up, yields or Fed funds down, dollar weaker), red is a headwind.</p>
+
+    <div class="toolbar" style="margin-top: 24px">
+      <h2>Price and drivers</h2>
+      <div class="range" role="group" aria-label="Chart range">
+        <button type="button" data-range="3M" aria-pressed="false">3M</button>
+        <button type="button" data-range="6M" aria-pressed="false">6M</button>
+        <button type="button" data-range="1Y" aria-pressed="true" class="on">1Y</button>
+        <button type="button" data-range="2Y" aria-pressed="false">2Y</button>
+        <button type="button" data-range="5Y" aria-pressed="false">5Y</button>
+      </div>
+    </div>
+
+    <div class="grid" style="margin-top: 12px">
+      <section class="card">
+        <h2>Gold price</h2>
+        <p class="note">Daily close, US dollars per ounce. The dashed line marks the 12-month closing high.</p>
+        <div class="chart" id="ch-gold"></div>
+      </section>
+      <section class="card">
+        <h2>Gold vs the 10-year yield</h2>
+        <p class="legend"><span class="c0">Gold (left axis)</span><span class="c1">10-year yield (right axis)</span></p>
+        <div class="chart" id="ch-yield"></div>
+      </section>
+      <section class="card">
+        <h2>Gold vs EUR/USD</h2>
+        <p class="legend"><span class="c0">Gold (left axis)</span><span class="c1">EUR/USD (right axis, lower = stronger dollar)</span></p>
+        <div class="chart" id="ch-dollar"></div>
+      </section>
+      <section class="card">
+        <h2>Is gold trading on rates or the dollar?</h2>
+        <p class="note">60-day rolling correlation of daily gold returns with daily changes in the 10-year yield and with EUR/USD returns. Deeply negative against yields means gold is moving as a rates trade; near zero means something else (flows, geopolitics) is driving it.</p>
+        <p class="legend"><span class="c0">vs 10-year yield</span><span class="c1">vs EUR/USD</span></p>
+        <div class="chart" id="ch-corr"></div>
+      </section>
+      <section class="card">
+        <h2>Gold volatility</h2>
+        <p class="note">Standard deviation of daily gold returns over the last 20 trading days, annualized. Dashed lines mark the past year's low and high. Divide by about 16 for a typical one-day move.</p>
+        <div class="chart" id="ch-vol"></div>
+      </section>
+      <section class="card">
+        <h2>Gold/silver ratio</h2>
+        <p class="note">Ounces of silver per ounce of gold. A falling ratio means silver is outperforming, typical of risk-on or short-covering phases.</p>
+        <div class="chart" id="ch-ratio"></div>
+      </section>
+      <section class="card">
+        <h2>Effective Fed funds rate</h2>
+        <p class="note">Weekly average, percent.</p>
+        <div class="chart" id="ch-ff"></div>
+      </section>
+      <section class="card">
+        <h2>US job growth, 12-month average</h2>
+        <p class="note">Average monthly gain in total nonfarm employment over the previous 12 months, thousands. Alpha Vantage's payroll series is not seasonally adjusted, so single-month changes swing far more than the headline figure; a 12-month window removes the seasonal pattern.</p>
+        <div class="chart" id="ch-jobs"></div>
+      </section>
+    </div>
+
+    <div class="toolbar" style="margin-top: 28px">
+      <h2>Quant models</h2>
+    </div>
+    <p class="small">Fitted in the browser on the same daily data. The charts follow the range buttons above.</p>
+
+    <div class="grid" style="margin-top: 12px">
+      <section class="card">
+        <h2>Volatility forecast for the next session (GARCH)</h2>
+        <p class="note">A GARCH(1,1) model puts the next session's typical move (one standard deviation) at <b data-k="garch.next_move_pct" data-fmt="pm">—</b>, or <b data-k="garch.next_move_usd" data-fmt="pmusd">—</b> an ounce, against <b data-k="vol.daily_move_pct" data-fmt="pm">—</b> from the 20-day measure. Persistence (α + β) is <b data-k="garch.persistence" data-fmt="dec3">—</b>, so a volatility shock halves in about <b data-k="garch.half_life_days" data-fmt="int">—</b> trading days.</p>
+        <p class="legend"><span class="c0">GARCH(1,1)</span><span class="c1">EWMA (λ = 0.94)</span><span class="c2">20-day realized</span></p>
+        <div class="chart" id="ch-garch"></div>
+      </section>
+      <section class="card">
+        <h2>How much do rates and the dollar explain?</h2>
+        <p class="note">Over the last 60 trading days, each +10 bp in the 10-year yield went with a <b data-k="regress.beta_10y" data-fmt="pct2">—</b> move in gold, and each +1% in EUR/USD with <b data-k="regress.beta_eur" data-fmt="pct2">—</b>. Together they explain <b data-k="regress.r2" data-fmt="int">—</b>% of gold's daily moves. Over the last 20 trading days, gold's move beyond what they account for adds up to <b data-k="regress.unexplained_20d" data-fmt="pct2">—</b>.</p>
+        <p class="legend"><span class="c0">R², left axis</span><span class="c1">Unexplained move, added up from the start of the range, right axis</span></p>
+        <div class="chart" id="ch-regress"></div>
+      </section>
+      <section class="card">
+        <h2>Gold/silver ratio: mean-reversion signal</h2>
+        <p class="note">The ratio is <b data-k="gsz.ratio_last" data-fmt="ratio">—</b>, a z-score of <b data-k="gsz.z_last" data-fmt="z">—</b> against its 120-day average of <b data-k="gsz.mean_ratio" data-fmt="ratio">—</b>. The ±2σ band runs from <b data-k="gsz.band_lo" data-fmt="ratio">—</b> to <b data-k="gsz.band_hi" data-fmt="ratio">—</b>. An AR(1) fit over the past year gives a half-life of <b data-k="gsz.half_life" data-fmt="int">—</b> trading days for a deviation.</p>
+        <div class="chart" id="ch-gsz"></div>
+      </section>
+      <section class="card">
+        <h2>Gold around payrolls days</h2>
+        <p class="note">Across <b data-k="nfp.n" data-fmt="int">—</b> payrolls days since 2020, gold's average move on the day was <b data-k="nfp.day0_mean_abs" data-fmt="pctu">—</b> either way, <b data-k="nfp.ratio" data-fmt="mult">—</b> times a normal day. One payrolls day in ten moved more than <b data-k="nfp.day0_p90_abs" data-fmt="pctu">—</b>. At the latest close, the average payrolls-day move is about <b data-k="nfp.day0_mean_usd" data-fmt="usd">—</b> an ounce.</p>
+        <p class="note">Bars show the average gold return on each day from 3 weekdays before to 3 after; hover for the t-stat and hit rate. Release dates are taken as the first Friday of each month, so a few are off.</p>
+        <div class="chart" id="ch-nfp"></div>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top: 12px">
+      <h2>Daily view: gold, volatility, 10-year yield and gold/silver ratio</h2>
+      <p class="note">Weekday data on one shared date axis, following the range buttons. Hover to see all four values for a day.</p>
+      <div class="chart tall" id="ch-daily"></div>
+    </section>
+
+    <details style="margin-top: 20px">
+      <summary>About these numbers</summary>
+      <ul>
+        <li>Gold and silver are daily prices, so the latest point is the last daily close, not the live spot price.</li>
+        <li>EUR/USD stands in for the dollar index: the euro is over half of the DXY basket.</li>
+        <li>The 12-month high uses daily closes, so it sits below intraday peaks reported in the news.</li>
+        <li>GARCH(1,1) uses variance targeting, with alpha and beta chosen by Gaussian maximum likelihood over a grid.</li>
+        <li>The regression's R² is measured on each 60-day window; the unexplained move uses the model fitted on the 60 days before each day.</li>
+        <li>Series are loaded from 2020 onward. Nothing here is investment advice.</li>
+      </ul>
+    </details>
+  </div>
+
+  <footer>Data: <a href="https://www.alphavantage.co/" target="_blank" rel="noopener">Alpha Vantage</a>. Charts: <a href="https://d3js.org/" target="_blank" rel="noopener">D3</a>.</footer>
+</main>
+
+<script src="vendor/d3.v7.min.js"></script>
+<script src="js/models.js"></script>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
