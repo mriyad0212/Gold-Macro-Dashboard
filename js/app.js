@@ -27,8 +27,25 @@
   };
 
   // ---------- Key and status ----------
-  const getKey = () => { try { return localStorage.getItem(KEY_STORE) || ''; } catch (e) { return ''; } };
-  const setKey = (k) => { try { if (k) localStorage.setItem(KEY_STORE, k); else localStorage.removeItem(KEY_STORE); } catch (e) { /* ignore */ } };
+  // The key lives only in this browser. By default it is kept in sessionStorage, which is cleared
+  // when the tab closes; "Remember on this device" moves it to localStorage. It is never written
+  // into the page, the address bar, logs or the data cache, and is only ever sent to Alpha Vantage.
+  const KEY_PATTERN = /^[A-Za-z0-9]{8,64}$/;
+  let memoryKey = '';
+  const store = (s) => { try { return window[s]; } catch (e) { return null; } };
+  const getKey = () => {
+    for (const s of ['sessionStorage', 'localStorage']) {
+      const k = store(s) && store(s).getItem(KEY_STORE);
+      if (k && KEY_PATTERN.test(k)) return k;
+    }
+    return memoryKey;
+  };
+  const setKey = (k, remember) => {
+    memoryKey = k || '';
+    ['sessionStorage', 'localStorage'].forEach((s) => { try { store(s) && store(s).removeItem(KEY_STORE); } catch (e) { /* ignore */ } });
+    if (!k) return;
+    try { store(remember ? 'localStorage' : 'sessionStorage').setItem(KEY_STORE, k); } catch (e) { /* storage blocked: key lasts for this page only */ }
+  };
 
   function setStatus(text, isError) {
     $('#status').hidden = false;
@@ -64,7 +81,7 @@
     if (failed.length === total) {
       const msg = errors[failed[0]];
       const keyProblem = /api key|apikey|invalid/i.test(msg);
-      if (keyProblem) setKey('');
+      if (keyProblem) setKey('', false);
       showKeyForm(`Couldn't load data: ${msg}`);
       return;
     }
@@ -398,14 +415,14 @@
   $('#keyform').addEventListener('submit', (ev) => {
     ev.preventDefault();
     const k = $('#keyinput').value.trim();
-    if (!k) return;
-    setKey(k);
     $('#keyinput').value = '';
+    if (!KEY_PATTERN.test(k)) return showKeyForm('That doesn\'t look like an Alpha Vantage key: keys are letters and digits only.');
+    setKey(k, $('#remember').checked);
     load(false);
   });
   $('#refresh').addEventListener('click', () => load(true));
   $('#forget').addEventListener('click', () => {
-    setKey('');
+    setKey('', false);
     GMData.clearCache();
     state.data = state.out = null;
     $('#dash').hidden = true;
@@ -432,6 +449,15 @@
     resizeTimer = setTimeout(renderCharts, 150);
   });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', renderCharts);
+
+  // Don't run inside someone else's frame, where a look-alike page could overlay the key form.
+  if (window.top !== window.self) {
+    document.querySelector('main').replaceChildren();
+    const p = document.createElement('p');
+    p.textContent = 'This dashboard can only be used on its own page.';
+    document.querySelector('main').append(p);
+    return;
+  }
 
   load(false);
 })();

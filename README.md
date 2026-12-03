@@ -67,9 +67,20 @@ python3 -m http.server 8000
 
 Opening `index.html` straight from disk may also work, but some browsers restrict `fetch` from `file://` pages.
 
-## API key and rate limits
+## API key security
 
-- **Where the key goes:** it is stored only in your browser's `localStorage` and sent only to Alpha Vantage. It never touches this repository. *Forget key* removes it and clears cached data.
+This repository contains no API key, and the site has no server that could collect one. Each visitor's key stays in their own browser.
+
+- **Sent only to Alpha Vantage, over HTTPS.** A Content-Security-Policy restricts the page to talking to `www.alphavantage.co` only. It loads no third-party scripts, fonts or analytics: D3 is served from this repository.
+- **Kept for the session by default.** The key is held in `sessionStorage` and cleared when the tab closes. *Remember on this device* stores it in `localStorage` instead; only tick it on a computer you alone use. *Forget key* removes it from both and clears the cached data.
+- **Never written anywhere else.** The key is not put into the page, the address bar, the console or the data cache. Requests use `cache: no-store`, so the request URL is not kept in the browser's HTTP cache. They also send no cookies and no `Referer` header. If an error message ever contains the key, it is masked before being shown.
+- **Checked before use.** A key must be 8–64 letters and digits, or it is rejected without any request being made.
+- **Not usable from inside someone else's page.** The dashboard refuses to run inside a frame, so it can't be embedded under a look-alike page.
+
+What this can't protect against: anyone with access to your unlocked computer, or a malicious browser extension, can read browser storage. Alpha Vantage also requires the key in the request URL, so it can appear in your own browser's developer tools while a request is in flight. If you think your key has been exposed, request a new one from Alpha Vantage. A free key only gives access to public market data and has no billing attached.
+
+## Rate limits
+
 - **Request budget:** the free Alpha Vantage plan allows **25 requests per day** and **one per second**. A full load makes 6 requests, sent one at a time 1.5 seconds apart, with one automatic retry if a request is refused for going too fast.
 - **Caching:** responses are cached in the browser for 3 hours, so reloading within that window costs nothing. *Refresh data* forces a new load.
 

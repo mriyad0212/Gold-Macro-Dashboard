@@ -68,8 +68,15 @@
   async function fetchSeries(s, key) {
     const url = API + '?' + new URLSearchParams({ ...s.params, datatype: 'json', apikey: key });
     for (let attempt = 0; attempt < 2; attempt++) {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      // no-store: the request URL carries the key, so keep it out of the browser's HTTP cache.
+      // omit/no-referrer: send no cookies and don't tell Alpha Vantage which page asked.
+      let res;
+      try {
+        res = await fetch(url, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', mode: 'cors' });
+      } catch (e) {
+        throw new Error('Network error reaching Alpha Vantage.');
+      }
+      if (!res.ok) throw new Error(`Alpha Vantage answered HTTP ${res.status}.`);
       const json = await res.json();
       const err = answerError(json);
       if (err) {
@@ -104,7 +111,8 @@
         writeCache(s.id, rows);
         onProgress(s.id, 'ok', Date.now());
       } catch (e) {
-        errors[s.id] = e.message || String(e);
+        // Never echo the key back onto the page, whatever the error text holds.
+        errors[s.id] = String(e.message || e).split(key).join('[key]');
         onProgress(s.id, 'error', errors[s.id]);
       }
     }

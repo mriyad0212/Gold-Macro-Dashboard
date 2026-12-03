@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://www.alphavantage.co; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
   <title>Gold Macro Dashboard</title>
   <meta name="description" content="Gold against rates, the dollar and US data, with GARCH volatility, a rolling factor regression, a gold/silver mean-reversion signal and a payrolls event study.">
   <link rel="stylesheet" href="css/style.css">
@@ -17,10 +19,11 @@
 
   <section class="card keybox" id="keybox" hidden>
     <h2>Enter your Alpha Vantage API key</h2>
-    <p class="small">The dashboard calls Alpha Vantage directly from your browser. Your key is saved only in this browser and is sent only to Alpha Vantage. No key yet? <a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener">Get a free one</a> (25 requests a day; one full load uses 6).</p>
+    <p class="small">The dashboard calls Alpha Vantage directly from your browser over HTTPS. Your key is sent only to Alpha Vantage, never to this site or anyone else. By default it's kept only until you close this tab. No key yet? <a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener">Get a free one</a> (25 requests a day; one full load uses 6).</p>
     <form id="keyform">
-      <input id="keyinput" type="password" autocomplete="off" spellcheck="false" placeholder="API key" aria-label="Alpha Vantage API key" required>
+      <input id="keyinput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" placeholder="API key" aria-label="Alpha Vantage API key" required>
       <button type="submit">Load dashboard</button>
+      <label class="remember"><input type="checkbox" id="remember"> Remember on this device (only on a computer you alone use)</label>
     </form>
   </section>
 
@@ -75,7 +78,7 @@
     </section>
     <p class="small">Changes are colored by what they usually mean for gold: green is supportive (gold up, yields or Fed funds down, dollar weaker), red is a headwind.</p>
 
-    <div class="toolbar" style="margin-top: 24px">
+    <div class="toolbar gap-top">
       <h2>Price and drivers</h2>
       <div class="range" role="group" aria-label="Chart range">
         <button type="button" data-range="3M" aria-pressed="false">3M</button>
@@ -86,7 +89,7 @@
       </div>
     </div>
 
-    <div class="grid" style="margin-top: 12px">
+    <div class="grid gap-sm">
       <section class="card">
         <h2>Gold price</h2>
         <p class="note">Daily close, US dollars per ounce. The dashed line marks the 12-month closing high.</p>
@@ -130,12 +133,12 @@
       </section>
     </div>
 
-    <div class="toolbar" style="margin-top: 28px">
+    <div class="toolbar gap-top">
       <h2>Quant models</h2>
     </div>
     <p class="small">Fitted in the browser on the same daily data. The charts follow the range buttons above.</p>
 
-    <div class="grid" style="margin-top: 12px">
+    <div class="grid gap-sm">
       <section class="card">
         <h2>Volatility forecast for the next session (GARCH)</h2>
         <p class="note">A GARCH(1,1) model puts the next session's typical move (one standard deviation) at <b data-k="garch.next_move_pct" data-fmt="pm">—</b>, or <b data-k="garch.next_move_usd" data-fmt="pmusd">—</b> an ounce, against <b data-k="vol.daily_move_pct" data-fmt="pm">—</b> from the 20-day measure. Persistence (α + β) is <b data-k="garch.persistence" data-fmt="dec3">—</b>, so a volatility shock halves in about <b data-k="garch.half_life_days" data-fmt="int">—</b> trading days.</p>
@@ -161,13 +164,13 @@
       </section>
     </div>
 
-    <section class="card" style="margin-top: 12px">
+    <section class="card gap-sm">
       <h2>Daily view: gold, volatility, 10-year yield and gold/silver ratio</h2>
       <p class="note">Weekday data on one shared date axis, following the range buttons. Hover to see all four values for a day.</p>
       <div class="chart tall" id="ch-daily"></div>
     </section>
 
-    <details style="margin-top: 20px">
+    <details class="gap-top">
       <summary>About these numbers</summary>
       <ul>
         <li>Gold and silver are daily prices, so the latest point is the last daily close, not the live spot price.</li>
